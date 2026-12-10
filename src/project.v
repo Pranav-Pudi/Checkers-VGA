@@ -26,25 +26,31 @@ module tt_um_Pranav_Pudi_project(
   wire [9:0] pix_x;
   wire [9:0] pix_y;
 
-  // increase counter every frame (vsync happens once per frame)
+  // Synchronously detect vsync rising edge on clk (eliminates second clock domain)
+  reg vsync_d;
   reg [9:0] counter;
-  always @(posedge vsync, negedge rst_n) begin
+  always @(posedge clk) begin
     if (~rst_n) begin
+      vsync_d <= 1'b0;
       counter <= 10'd0;
     end else begin
-      counter <= counter + 10'd1;
+      vsync_d <= vsync;
+      if (vsync && !vsync_d) begin
+        counter <= counter + 10'd1;
+      end
     end
-  end  
+  end
 
-  // Fast shift-and-add approximations for /6 and /12 to meet setup timing
-  wire [9:0] counter_div6 = (counter >> 3) + (counter >> 5);
+  // Fast shift-and-add approximations for /6 and *7
+  wire [9:0] counter_div6  = (counter >> 3) + (counter >> 5);
+  wire [9:0] counter_mult7 = (counter << 3) - counter;
 
   // animate layers
   /* verilator lint_off UNUSEDSIGNAL */
   wire [9:0] layer_a_x = pix_x + (counter << 4);
   wire [9:0] layer_a_y = pix_y + (counter << 1);
 
-  wire [9:0] layer_b_x = pix_x + (counter * 10'd7);
+  wire [9:0] layer_b_x = pix_x + counter_mult7;
   wire [9:0] layer_b_y = pix_y + counter + (counter >> 1);
 
   wire [9:0] layer_c_x = pix_x + (counter << 2);
