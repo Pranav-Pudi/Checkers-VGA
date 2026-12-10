@@ -36,22 +36,25 @@ module tt_um_Pranav_Pudi_project(
     end
   end  
 
-  // animate layers (using explicit 10-bit operands to avoid width warnings)
+  // Fast shift-and-add approximations for /6 and /12 to meet setup timing
+  wire [9:0] counter_div6 = (counter >> 3) + (counter >> 5);
+
+  // animate layers
   /* verilator lint_off UNUSEDSIGNAL */
-  wire [9:0] layer_a_x = pix_x + (counter * 10'd16);
-  wire [9:0] layer_a_y = pix_y + (counter * 10'd2);
+  wire [9:0] layer_a_x = pix_x + (counter << 4);
+  wire [9:0] layer_a_y = pix_y + (counter << 1);
 
   wire [9:0] layer_b_x = pix_x + (counter * 10'd7);
-  wire [9:0] layer_b_y = pix_y + counter + (counter / 10'd2);
+  wire [9:0] layer_b_y = pix_y + counter + (counter >> 1);
 
-  wire [9:0] layer_c_x = pix_x + (counter * 10'd4);
-  wire [9:0] layer_c_y = pix_y + (counter / 10'd2);
+  wire [9:0] layer_c_x = pix_x + (counter << 2);
+  wire [9:0] layer_c_y = pix_y + (counter >> 1);
 
-  wire [9:0] layer_d_x = pix_x + (counter * 10'd2);
-  wire [9:0] layer_d_y = pix_y + (counter / 10'd4);
+  wire [9:0] layer_d_x = pix_x + (counter << 1);
+  wire [9:0] layer_d_y = pix_y + (counter >> 2);
 
-  wire [9:0] layer_e_x = pix_x + (counter / 10'd2);
-  wire [9:0] layer_e_y = pix_y + (counter / 10'd6);
+  wire [9:0] layer_e_x = pix_x + (counter >> 1);
+  wire [9:0] layer_e_y = pix_y + counter_div6;
   /* verilator lint_on UNUSEDSIGNAL */
 
   //                    checker shape          * transparency using pixel dithering
@@ -61,7 +64,8 @@ module tt_um_Pranav_Pudi_project(
   wire layer_d =  layer_d_x[5] ^ layer_d_y[5] ;
   wire layer_e = (layer_e_x[4] ^ layer_e_y[4]) & ( pix_y[1] ^ pix_x[0]);
 
-  wire [15:0] color_a_prod = ({10'd0, ~ui_in[5:0]} * {6'd0, counter}) / 16'd12;
+  wire [15:0] prod         = {10'd0, ~ui_in[5:0]} * {6'd0, counter};
+  wire [15:0] color_a_prod = (prod >> 4) + (prod >> 6);
   wire [5:0]  color_a      = color_a_prod[5:0]; // color of the closest layer
   wire [5:0]  color_b      = color_a ^ 6'b00_00_10;
   wire [5:0]  color_c      = color_b & 6'b11_11_10;
